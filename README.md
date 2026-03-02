@@ -1,1 +1,1 @@
-# CG---Proj1-Image-FIltering
+# CG-Proj1: Image FIltering
