@@ -1,5 +1,6 @@
 ﻿using Microsoft.Win32;
 using System.IO;
+using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -31,157 +32,17 @@ public partial class MainWindow : Window
     private double _brightness { get; set; } = 0;
     private double _contrast { get; set; } = 0;
     private DateTime _lastUpdate = DateTime.MinValue;
-    private ConvolutionFilters _convolutionFilters { get; set; } = new ConvolutionFilters();
+
+    private int _anchorX = -1;
+    private int _anchorY = -1;
+    private List<CustomKernel> _customKernels = new List<CustomKernel>();
+
 
     public MainWindow()
     {
         InitializeComponent();
-    }
-
-    private void KernelSizeCombo_SelectionChanged(object sender, SelectionChangedEventArgs e)
-    {
-        if (KernelGrid == null) return;
-
-        if (KernelSizeCombo.SelectedItem is ComboBoxItem item && int.TryParse(item.Content.ToString(), out int size))     
-            BuildKernelGrid(size);
-        
-    }
-
-    private void BuildKernelGrid(int size)
-    {
-        KernelGrid.Rows = size;
-        KernelGrid.Columns = size;
-        KernelGrid.Children.Clear();
-
-        for (int i = 0; i < size * size; i++)
-        {
-            TextBox tb = new TextBox
-            {
-                Text = "0",
-                HorizontalContentAlignment = HorizontalAlignment.Center,
-                VerticalContentAlignment = VerticalAlignment.Center,
-                TextAlignment = TextAlignment.Center,
-            };
-
-            KernelGrid.Children.Add(tb);
-        }
-    }
-
-
-    private void Invert_Click(object sender, RoutedEventArgs e)
-    {
-        if (_stack.Count == 0) return;
-        FilterState filter = new FilterState() { IsInverted = true };
-        WriteableBitmap map = FunctionFilters.ApplyFilter(_stack.Peek().ConvBase, filter);
-        _stack.Push(new StackState()
-        {
-            ConvBase = map,
-            FilterSettings = filter
-        });
-        UpdateImage();
-    }
-
-    private void Contrast_Click(object sender, RoutedEventArgs e)
-    {
-        _type = FunctionFilterType.Contrast;
-        _preview = _stack.Peek().ConvBase;
-        ShowSlider(_contrast);
-    }
-
-    private void Gamma_Click(object sender, RoutedEventArgs e)
-    {
-        _type = FunctionFilterType.Gamma;
-        _preview = _stack.Peek().ConvBase;
-        ShowSlider(_gamma);
-    }
-
-    private void Brightness_Click(object sender, RoutedEventArgs e) //store the filter values somewhere later
-    {
-        _type = FunctionFilterType.Brightness;
-        _preview = _stack.Peek().ConvBase;
-        ShowSlider(_brightness);
-    }
-
-    private void ShowSlider(double value)
-    {
-        SliderLabel.Content = _type.ToString();
-        SliderLabel.Visibility = Visibility.Visible;
-        FunctionalSlider.Visibility = Visibility.Visible;
-        FunctionalSlider.Value = value;
-        SliderCancel_Button.Visibility = Visibility.Visible;
-        SliderApply_Button.Visibility = Visibility.Visible;
-
-        //SlidebarVisibilityToggle.Visibility = Visibility.Visible;
-    }
-    private void DragWindow(object sender, MouseButtonEventArgs e)
-    {
-        if (e.ButtonState == MouseButtonState.Pressed)
-            this.DragMove();
-    }
-
-    private void Load_Click(object sender, RoutedEventArgs e)
-    {
-        LoadImage();
-    }
-
-    //
-    private void SaveFile_Click(object sender, RoutedEventArgs e)
-    {
-        if (_stack.Count() == 0) return;
-
-        var dialog = new SaveFileDialog();
-        dialog.Title = "Select Directory";
-        dialog.Filter = "Select Format|*.png;*.jpg;*.jpeg;*.bmp";
-        dialog.FileName = "image";
-
-        if (dialog.ShowDialog() == true)
-        {            
-            WriteableBitmap map = _stack.Peek().ConvBase;
-            
-            BitmapEncoder encoder;
-
-            switch (Path.GetExtension(dialog.FileName).ToLower())
-            {
-                case "jpg":
-                case "jpeg": encoder = new JpegBitmapEncoder(); break;
-                case "bmp": encoder = new BmpBitmapEncoder(); break;
-                default: encoder = new PngBitmapEncoder(); break;
-            }
-
-            encoder.Frames.Add(BitmapFrame.Create(map));
-            using FileStream stream = new FileStream(dialog.FileName, FileMode.Create);
-            encoder.Save(stream);
-        }
-    }
-
-    private void LoadImage()
-    {
-        OpenFileDialog dialog = new OpenFileDialog();
-        dialog.Filter = "Image Files|*.png;*.jpg;*.jpeg;*.bmp";
-        
-        if (dialog.ShowDialog()==true)
-        {
-            BitmapImage img = new BitmapImage();
-            img.BeginInit(); //apparently wpf being a stupid graphical env it is, would load the incorrect img? lol
-            img.UriSource = new Uri(dialog.FileName);
-            img.CacheOption = BitmapCacheOption.OnLoad; //no lazy loading
-            img.EndInit();
-         
-            _redo.Clear();
-            _stack.Clear();
-
-            WriteableBitmap baseBitmap = new WriteableBitmap(img);
-
-            _stack.Push(new StackState()
-            {
-                ConvBase = baseBitmap
-            });
-
-            //MessageBox.Show($"{_stack.Peek().ConvBase.PixelHeight}");
-
-            OriginalImg.Source = img;
-            EditedImg.Source = _stack.Peek().ConvBase;
-        }
+        BuildKernelGrid(3, 3);
+        PopulateKernelDropdown();
     }
 
     public void Redo_Click(object sender, RoutedEventArgs e)
@@ -206,139 +67,6 @@ public partial class MainWindow : Window
         Recompute();
     }
 
-
-    private void UpdateImage()
-    {
-        EditedImg.Source = _stack.Peek().ConvBase;
-        FilterState? settings = _stack.Peek().FilterSettings;
-        if (settings == null) return;
-
-        _gamma = settings.Gamma;
-        _brightness = settings.Brightness;
-        _contrast = settings.Contrast;
-    }
-
-    private void Recompute()
-    {
-        var state = _stack.Peek().FilterSettings!;
-        var baseBitmap = _stack.Peek().ConvBase;
-
-        var result = FunctionFilters.ApplyFilter(baseBitmap, state);
-
-        _stack.Peek().ConvBase = result;
-        EditedImg.Source = result;
-    }
-
-
-    //expensive computationally -> only on click?
-    private async void FunctionalSlider_ValueChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
-    {
-        if (_stack.Count() == 0 || _preview == null) return;
-
-        if ((DateTime.Now - _lastUpdate).TotalMilliseconds < 40)
-            return;
-
-        _lastUpdate = DateTime.Now;
-
-        FilterState state = FactorFilterSettings();
-
-        state.Brightness = _brightness;
-        state.Contrast = _contrast;
-        state.Gamma = _gamma;
-
-        WriteableBitmap map = FunctionFilters.ApplyFilter(_preview, state);
-        EditedImg.Source = map;
-        //_stack.Push(new StackState()
-        //{
-        //    ConvBase = new WriteableBitmap(curr!.ConvBase),
-        //    FilterSettings = state
-        //});
-        //Recompute();
-    }
-
-
-    private void SaveFilterApplication_Click(object sender, RoutedEventArgs e)
-    {
-        FilterState settings = FactorFilterSettings();
-
-        WriteableBitmap map = FunctionFilters.ApplyFilter(_stack.Peek().ConvBase, settings);
-
-        _stack.Push(new StackState()
-        {
-            ConvBase = map,
-            FilterSettings = settings
-        });
-
-        EditedImg.Source = map;
-        HideSlider();
-    }
-
-    private void CancelFilterApplication_Click(object sender, RoutedEventArgs e)
-    {
-        EditedImg.Source = _stack.Peek().ConvBase;
-
-        HideSlider();
-    }
-
-    private void ConvolutionFilter_Click(object sender, RoutedEventArgs e)
-    {
-        if (_stack.Count() == 0) return;
-
-        WriteableBitmap curr = _stack.Peek().ConvBase;
-        if (sender is Button button)
-        {
-            switch (button.Name) {
-                case "Sharpen": curr = _convolutionFilters.ApplySharpness(curr); break;
-                case "Emboss": curr = _convolutionFilters.ApplyEmboss(curr); break;
-                case "BoxBlur": curr = _convolutionFilters.ApplyBoxBlur(curr); break;
-                case "Gauss": curr = _convolutionFilters.ApplyGaussianSmoothing(curr); break;
-                case "EdgeDetection": curr = _convolutionFilters.ApplyEdgeDetection(curr); break;
-                default: return; //ADD CUSTOM
-            }
-        }
-
-        _stack.Push(new StackState()
-        {
-            ConvBase = curr,
-        });
-        EditedImg.Source = curr;
-    }
-
-    private void HideSlider()
-    {
-        SliderLabel.Visibility = Visibility.Collapsed;
-        FunctionalSlider.Visibility = Visibility.Collapsed;
-        SliderCancel_Button.Visibility = Visibility.Collapsed;
-        SliderApply_Button.Visibility = Visibility.Collapsed;
-    }
-
-    private void ApplyConvolutionFilter()
-    {
-       
-    }
-
-    private FilterState FactorFilterSettings()
-    {
-        StackState curr = _stack.Peek();
-        FilterState state = new FilterState();
-        switch (_type)
-        {
-            case FunctionFilterType.Brightness:
-                {
-                    _brightness = FunctionalSlider.Value;
-                    break;
-                }
-            case FunctionFilterType.Contrast: _contrast = FunctionalSlider.Value; break;
-            case FunctionFilterType.Gamma: _gamma = FunctionalSlider.Value; break;
-        }
-
-        state.Brightness = _brightness;
-        state.Contrast = _contrast;
-        state.Gamma = _gamma;
-
-        return state;
-    }
-
     private void Reset_Click(object sender, RoutedEventArgs e)
     {
         _redo.Clear();
@@ -352,5 +80,136 @@ public partial class MainWindow : Window
 
             EditedImg.Source = _stack.Peek().ConvBase;
         }
+    }
+
+    private void AutoDivisorCheck_Changed(object sender, RoutedEventArgs e)
+    {
+        if (DivisorBox == null) return;
+
+        DivisorBox.IsEnabled = !(AutoDivisorCheck.IsChecked ?? true);
+    }
+    private void PopulateKernelDropdown()
+    {
+        KernelSelector.Items.Clear();
+
+        KernelSelector.Items.Add(new ComboBoxItem { Content = "Box Blur" });
+        KernelSelector.Items.Add(new ComboBoxItem { Content = "Gaussian Blur" });
+        KernelSelector.Items.Add(new ComboBoxItem { Content = "Sharpen" });
+        KernelSelector.Items.Add(new ComboBoxItem { Content = "Edge Detection" });
+        KernelSelector.Items.Add(new ComboBoxItem { Content = "Emboss" });
+
+        KernelSelector.Items.Add(new Separator());
+
+        foreach (var filter in _customKernels)
+        {
+            KernelSelector.Items.Add(new ComboBoxItem
+            {
+                Content = filter.Name,
+                Tag = filter
+            });
+        }
+
+        KernelSelector.Items.Add(new Separator());
+
+        KernelSelector.Items.Add(new ComboBoxItem
+        {
+            Content = "+Create Custom Filter"
+        });
+    }
+
+    private void SaveKernel_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new SaveFileDialog();
+        dialog.Title = "Save Kernel";
+        dialog.Filter = "Kernel JSON|*.json";
+        dialog.FileName = "kernel";
+
+        if (dialog.ShowDialog() != true)
+            return;
+
+        var kernel = ReadKernelFromGrid();
+
+        double offset = 0;
+        double.TryParse(OffsetBox.Text, out offset);
+
+        double? divisor = null;
+        if (!AutoDivisorCheck.IsChecked.Value)
+            if (double.TryParse(DivisorBox.Text, out double d))
+                divisor = d;
+
+        var filter = new CustomKernel
+        {
+            Name = Path.GetFileNameWithoutExtension(dialog.FileName),
+            Kernel = ConvertToJagged(kernel),
+            Offset = offset,
+            AnchorX = _anchorX,
+            AnchorY = _anchorY,
+            Divisor = divisor
+        };
+
+        string json = JsonSerializer.Serialize(filter,
+            new JsonSerializerOptions { WriteIndented = true });
+
+        File.WriteAllText(dialog.FileName, json);
+
+        _customKernels.Add(filter);
+        PopulateKernelDropdown();
+    }
+
+    private void LoadKernel_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog();
+        dialog.Title = "Load Kernel";
+        dialog.Filter = "Kernel JSON|*.json";
+
+        if (dialog.ShowDialog() != true)
+            return;
+
+        string json = File.ReadAllText(dialog.FileName);
+
+        CustomKernel? filter = JsonSerializer.Deserialize<CustomKernel>(json);
+
+        if (filter == null)
+            return;
+
+        _customKernels.Add(filter);
+
+        PopulateKernelDropdown();
+    }
+    private double[][] ConvertToJagged(double[,] array)
+    {
+        int rows = array.GetLength(0);
+        int cols = array.GetLength(1);
+
+        double[][] jagged = new double[rows][];
+
+        for (int i = 0; i < rows; i++)
+        {
+            jagged[i] = new double[cols];
+
+            for (int j = 0; j < cols; j++)
+            {
+                jagged[i][j] = array[i, j];
+            }
+        }
+
+        return jagged;
+    }
+    private double[,] ConvertTo2D(double[][] jagged)
+    {
+        int rows = jagged.Length;
+        int cols = jagged[0].Length;
+
+        double[,] result = new double[rows, cols];
+
+        for (int i = 0; i < rows; i++)
+        {
+            for (int j = 0; j < cols; j++)
+            {
+                result[i, j] = jagged[i][j];
+            }
+        }
+
+        return result;
     }
 }

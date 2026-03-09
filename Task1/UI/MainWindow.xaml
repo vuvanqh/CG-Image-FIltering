@@ -7,7 +7,7 @@
         mc:Ignorable="d"
         UseLayoutRounding="True"
         SnapsToDevicePixels="True"
-        Title="MainWindow" Height="520" Width="900" ResizeMode="CanResize" >
+        Title="MainWindow" Height="550" Width="900" ResizeMode="CanResize" >
     <Window.Resources>
         <Style x:Key="CircleButtonStyle" TargetType="Button">
             <Setter Property="Width" Value="18"/>
@@ -40,22 +40,16 @@
     </Window.Resources>
     <DockPanel>
 
-        <!-- ===================== -->
-        <!-- TOP MENU BAR -->
-        <!-- ===================== -->
         <DockPanel DockPanel.Dock="Top" Background="#2D2D30" MouseLeftButtonDown="DragWindow">
 
-            <Menu Background="#e0e0e0"
-          Foreground="Black"
-          VerticalAlignment="Center">
+            <Menu Background="#e0e0e0" Foreground="Black" VerticalAlignment="Center">
 
-                <!-- File -->
                 <MenuItem Header="File">
-                    <MenuItem Header="Load" Click="Load_Click"/>
-                    <MenuItem Header="Save" Click="SaveFile_Click"/>
+                    <MenuItem Header="Load Image" Click="Load_Click"/>
+                    <MenuItem Header="Load Kernel" Click="LoadKernel_Click"/>
+                    <MenuItem Header="Save Image" Click="SaveFile_Click"/>
                 </MenuItem>
 
-                <!-- Edit -->
                 <MenuItem Header="Edit">
                     <MenuItem Header="Reset" Click="Reset_Click"/>
                     <Separator/>
@@ -66,26 +60,20 @@
             </Menu>
 
         </DockPanel>
-        <!-- ===================== -->
-        <!-- MAIN CONTENT GRID -->
-        <!-- ===================== -->
+
         <Grid>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="350*"/>
+                <ColumnDefinition Width="400*"/>
                 <ColumnDefinition Width="500*"/>
                 <ColumnDefinition Width="500*"/>
             </Grid.ColumnDefinitions>
 
-            <!-- =================================== -->
-            <!-- LEFT PANEL (300*) -->
-            <!-- =================================== -->
             <Grid Grid.Column="0" Background="#F3F3F3">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="1.2*"/>
+                    <RowDefinition Height="0.75*"/>
                     <RowDefinition Height="2*"/>
                 </Grid.RowDefinitions>
 
-                <!-- ====== TOP HALF ====== -->
                 <Grid Grid.Row="0" Margin="5">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
@@ -93,48 +81,7 @@
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
 
-                    <!-- Convolution Radio Buttons -->
-                    <StackPanel Grid.Row="0" Margin="5">
-
-                        <TextBlock Text="Convolution Filters"
-               FontWeight="Bold"
-               Margin="0,0,0,3"/>
-
-                        <WrapPanel >
-
-                            <StackPanel >
-                                <TextBlock HorizontalAlignment="Center" Text="Box" FontSize="10"/>
-                                <Button Style="{StaticResource CircleButtonStyle}" HorizontalAlignment="Center" x:Name="BoxBlur" Click="ConvolutionFilter_Click"/>
-                            </StackPanel>
-
-                            <StackPanel HorizontalAlignment="Center">
-                                <TextBlock Text="Gauss" HorizontalAlignment="Center" FontSize="10"/>
-                                <Button Style="{StaticResource CircleButtonStyle}" HorizontalAlignment="Center" x:Name="Gauss" Click="ConvolutionFilter_Click"/>
-                            </StackPanel>
-
-                            <StackPanel Margin="0,0" HorizontalAlignment="Center" >
-                                <TextBlock Text="Edge" HorizontalAlignment="Center" FontSize="10"/>
-                                <Button Style="{StaticResource CircleButtonStyle}" HorizontalAlignment="Center" x:Name="EdgeDetection" Click="ConvolutionFilter_Click"/>
-                            </StackPanel>
-
-                            <StackPanel Margin="0,0" HorizontalAlignment="Center">
-                                <TextBlock Text="Emboss" FontSize="10" HorizontalAlignment="Center"/>
-                                <Button Style="{StaticResource CircleButtonStyle}" HorizontalAlignment="Center" x:Name="Emboss" Click="ConvolutionFilter_Click"/>
-                            </StackPanel>
-
-
-                            <StackPanel Margin="0,0">
-                                <TextBlock Text="Sharpen" FontSize="10"/>
-                                <Button Style="{StaticResource CircleButtonStyle}" x:Name="Sharpen" Click="ConvolutionFilter_Click"/>
-                            </StackPanel>
-
-                        </WrapPanel>
-
-                    </StackPanel>
-
-                    <!-- Functional Filter Buttons -->
-                    <!-- Functional Filters -->
-                    <StackPanel Grid.Row="1" Margin="0">
+                    <StackPanel Grid.Row="0" Margin="0">
 
                         <TextBlock Text="Functional Filters" FontWeight="Bold"  Margin="0,0,0,3"/>
 
@@ -163,69 +110,107 @@
                       
                     </StackPanel>
 
-                    <!-- Custom Kernel Dropdown -->
-                    <StackPanel Grid.Row="2" Margin="5">
-                        <TextBlock Text="Custom Kernels" FontWeight="Bold"/>
-                        <ComboBox>
-                            <ComboBoxItem Content="Custom Kernel 1"/>
-                            <ComboBoxItem Content="Custom Kernel 2"/>
+                    <StackPanel Grid.Row="1" Margin="0,20">
+
+                        <TextBlock Text="Convolutional Filters" FontWeight="Bold" Margin="0,3,0,3"/>
+
+                        <ComboBox x:Name="KernelSelector" SelectionChanged="KernelSelector_SelectionChanged">
+
+                            <ComboBoxItem Content="Box Blur"/>
+                            <ComboBoxItem Content="Gaussian Blur"/>
+                            <ComboBoxItem Content="Sharpen"/>
+                            <ComboBoxItem Content="Edge Detection"/>
+                            <ComboBoxItem Content="Emboss"/>
+
                             <Separator/>
-                            <ComboBoxItem Content="Create New"/>
+                            
+                            <ComboBoxItem Content="+Create Custom Filter"/>
+                            
                         </ComboBox>
+
                     </StackPanel>
-                    
+
                 </Grid>
 
-                <!-- ===== BOTTOM HALF ==== -->
-                <!-- 5x5 Kernel Grid - static or dynamic size? -->
                 <Grid Grid.Row="1" Margin="10">
 
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
 
-                    <!-- ========================= -->
-                    <!-- TITLE + SIZE SELECTOR -->
-                    <!-- ========================= -->
-                    <StackPanel Grid.Row="0" Orientation="Horizontal" VerticalAlignment="Center">
+                    <StackPanel Grid.Row="0">
 
-                        <TextBlock Text="Kernel Editor" FontWeight="Bold" VerticalAlignment="Center" Margin="0,0,10,0"/>
+                        <TextBlock Text="Kernel Editor" FontWeight="Bold" Margin="0,0,0,5"/>
 
-                        <TextBlock Text="Size:" VerticalAlignment="Center" Margin="0,0,5,0"/>
+                        <StackPanel Orientation="Horizontal">
 
-                        <ComboBox x:Name="KernelSizeCombo" Width="60" SelectionChanged="KernelSizeCombo_SelectionChanged">
+                            <TextBlock Text="Rows:" VerticalAlignment="Center"/>
 
-                            <ComboBoxItem Content="1"/>
-                            <ComboBoxItem Content="3"/>
-                            <ComboBoxItem Content="5"/>
-                            <ComboBoxItem Content="7"/>
-                            <ComboBoxItem Content="9"/>
+                            <ComboBox x:Name="KernelRowsCombo" Width="60" Margin="5,0" SelectionChanged="KernelSizeCombo_SelectionChanged">
+                                <ComboBoxItem Content="1"/>
+                                <ComboBoxItem Content="3"/>
+                                <ComboBoxItem Content="5"/>
+                                <ComboBoxItem Content="7"/>
+                                <ComboBoxItem Content="9"/>
+                            </ComboBox>
 
-                        </ComboBox>
+                            <TextBlock Text="Columns:" VerticalAlignment="Center" Margin="10,0,0,0"/>
+
+                            <ComboBox x:Name="KernelColsCombo" Width="60" Margin="5,0" SelectionChanged="KernelSizeCombo_SelectionChanged">
+                                <ComboBoxItem Content="1"/>
+                                <ComboBoxItem Content="3"/>
+                                <ComboBoxItem Content="5"/>
+                                <ComboBoxItem Content="7"/>
+                                <ComboBoxItem Content="9"/>
+                            </ComboBox>
+
+                        </StackPanel>
+
+                    </StackPanel>
+ 
+                    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,5">
+
+                        <CheckBox x:Name="AutoDivisorCheck" Content="Auto Divisor" IsChecked="True" Margin="0,0,10,0"
+                                  VerticalAlignment="Center" Checked="AutoDivisorCheck_Changed" Unchecked="AutoDivisorCheck_Changed"/>
+
+                        <TextBlock Text="Divisor:" VerticalAlignment="Center"/>
+
+                        <TextBox x:Name="DivisorBox" Width="50" Margin="5,0" Text="1" IsEnabled="False"/>
 
                     </StackPanel>
 
-                    <!-- ========================= -->
-                    <!-- BUTTONS -->
-                    <!-- ========================= -->
-                    <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,8,0,8">
+                    <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,5">
 
-                        <Button Content="Preview" Width="50" Margin="5"/>
+                        <TextBlock Text="Offset:" VerticalAlignment="Center"/>
 
-                        <Button Content="Save" Width="50" Margin="5"/>
-
-                        <Button Content="Delete" Width="50" Margin="5"/>
+                        <TextBox x:Name="OffsetBox" Width="50" Margin="5,0" Text="0"/>
 
                     </StackPanel>
 
-                    <!-- ========================= -->
-                    <!-- DYNAMIC KERNEL GRID -->
-                    <!-- ========================= -->
-                    <Border Grid.Row="2" BorderBrush="Gray" BorderThickness="1" Background="White">
+                    <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,8">
 
-                        <UniformGrid x:Name="KernelGrid" Rows="5" Columns="5"/>
+                        <Button Content="Preview" Width="60" Margin="5" Click="PreviewKernel_Click"/>
+                        <Button Content="Apply" Width="60" Margin="5" Click="ApplyConvolution_Click"/>
+                        <Button Content="Cancel" Width="60" Margin="5" Click="CancelKernelPreview_Click"/>
+
+                        <Button x:Name="SaveBtn" Content="Save" Width="60" Margin="5" Visibility="Collapsed" Click="SaveKernel_Click"/>
+                        <Button x:Name="DeleteBtn" Content="Delete" Width="60" Margin="5" Visibility="Collapsed"/>
+
+                    </StackPanel>
+
+                    <Border Grid.Row="4" BorderBrush="Gray" BorderThickness="1" Background="White">
+
+                        <Viewbox Stretch="Uniform">
+
+                            <Grid Width="200" Height="200">
+                                <UniformGrid x:Name="KernelGrid" Rows="5" Columns="5"/>
+                            </Grid>
+
+                        </Viewbox>
 
                     </Border>
 
@@ -233,14 +218,11 @@
 
             </Grid>
 
-            <!-- IMAGE AREA CONTAINER (columns 1 & 2 only) -->
             <Grid Grid.Column="1" Grid.ColumnSpan="2">
 
                 <Grid.RowDefinitions>
                     <RowDefinition Height="*"/>
-                    <!-- Images -->
                     <RowDefinition Height="Auto"/>
-                    <!-- Bottom controls -->
                 </Grid.RowDefinitions>
 
                 <Grid.ColumnDefinitions>
@@ -248,34 +230,26 @@
                     <ColumnDefinition Width="*"/>
                 </Grid.ColumnDefinitions>
 
-                <!-- ORIGINAL IMAGE -->
                 <Border Grid.Row="0" Grid.Column="0" Margin="5" Background="#DDDDDD" BorderBrush="Black" BorderThickness="1">
                     <Image Stretch="Uniform" x:Name="OriginalImg"/>
                 </Border>
 
-                <!-- EDITED IMAGE -->
                 <Border Grid.Row="0" Grid.Column="1" Margin="5" Background="#CCCCCC" BorderBrush="Black" BorderThickness="1">
                     <Image Stretch="Uniform" x:Name="EditedImg"/>
                 </Border>
 
-                <!-- BOTTOM PANEL -->
                 <Border Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Background="#444444" Height="100" Margin="5" BorderBrush="Black" BorderThickness="1">
                     <StackPanel Orientation="Vertical">
+
                         <Label Margin="20,0,0,0" HorizontalAlignment="Center" Foreground="White" FontWeight="Bold" FontSize="15" x:Name="SliderLabel" Visibility="Hidden"/>
-                        <StackPanel Orientation="Horizontal"
-                        HorizontalAlignment="Center"
-                        VerticalAlignment="Center"
-                        Margin="20">
-                     
-                            <!-- Slider -->
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="20">
+
                             <Slider Width="250" x:Name="FunctionalSlider" Visibility="Hidden" ValueChanged="FunctionalSlider_ValueChanged"
                                     Minimum="-255" Maximum="255" Margin="0,0,20,0" IsMoveToPointEnabled="True"/>
 
-                            <!-- Apply Button -->
                             <Button Content="Apply" Width="80" Margin="5" Visibility="Hidden"
                                     x:Name="SliderApply_Button" Click="SaveFilterApplication_Click"/>
 
-                            <!-- Cancel Button -->
                             <Button Content="Cancel" Width="80" Margin="5" Visibility="Hidden"
                                     x:Name="SliderCancel_Button" Click="CancelFilterApplication_Click"/>
 
@@ -285,8 +259,6 @@
                 </Border>
 
             </Grid>
-
-
 
         </Grid>
 
